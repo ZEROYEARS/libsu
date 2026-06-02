@@ -75,6 +75,8 @@ public final class BuilderImpl extends Shell.Builder {
                 initializers[i] = c.newInstance();
             } catch (ReflectiveOperationException | ClassCastException e) {
                 Utils.err(e);
+                throw new IllegalStateException(
+                        "Cannot construct initializer: " + clz[i].getName(), e);
             }
         }
     }

@@ -38,7 +38,7 @@ class ShellBlockIO extends ShellIO {
             bs = Long.parseLong(ShellUtils.fastCmd(
                     "blockdev --getsize64 " + file.getEscapedPath()));
         } catch (NumberFormatException e) {
-            // Error, no choice but to assume no boundary
+            Utils.err(e);
             bs = Long.MAX_VALUE;
         }
         blockSize = bs;

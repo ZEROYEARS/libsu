@@ -80,6 +80,7 @@ abstract class StreamGobbler<T> implements Callable<T> {
                 Utils.log(TAG, "(exit code: " + code + ")");
                 return code;
             } catch (NumberFormatException e) {
+                Utils.err(e);
                 return NO_RESULT_CODE;
             }
         }

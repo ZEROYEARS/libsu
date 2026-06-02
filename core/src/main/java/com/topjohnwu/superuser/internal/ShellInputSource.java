@@ -49,7 +49,9 @@ class InputStreamSource implements ShellInputSource {
     public void close() {
         try {
             in.close();
-        } catch (IOException ignored) {}
+        } catch (IOException e) {
+            Utils.ex(e);
+        }
     }
 }
 

@@ -156,7 +156,8 @@ class RootServerMain extends ContextWrapper implements Callable<Object[]> {
                 // Terminate process if broadcast went through without exception
                 System.exit(0);
             }
-        } catch (RemoteException ignored) {
+        } catch (RemoteException e) {
+            Log.e("IPC", "Failed to communicate with existing daemon", e);
         } finally {
             if (stop)
                 System.exit(0);
@@ -173,7 +174,9 @@ class RootServerMain extends ContextWrapper implements Callable<Object[]> {
             Field systemResField = Resources.class.getDeclaredField("mSystem");
             systemResField.setAccessible(true);
             systemResField.set(null, wrapper);
-        } catch (ReflectiveOperationException ignored) {}
+        } catch (ReflectiveOperationException ignored) {
+            // Expected on non-LG devices where IntegrityManager does not exist
+        }
 
         Context systemContext = getSystemContext();
         Context context;

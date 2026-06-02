@@ -73,7 +73,7 @@ public final class MainShell {
                 try {
                     returnShell(get(), executor, callback);
                 } catch (NoShellException e) {
-                    Utils.ex(e);
+                    Utils.err(e);
                 }
             });
         }

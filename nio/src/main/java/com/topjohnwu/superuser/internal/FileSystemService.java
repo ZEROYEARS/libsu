@@ -31,6 +31,7 @@ import android.os.RemoteException;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import android.util.Log;
 import android.util.LruCache;
 
 import java.io.File;
@@ -40,6 +41,7 @@ import java.util.concurrent.Executors;
 
 class FileSystemService extends IFileSystemService.Stub {
 
+    private static final String TAG = "LIBSU";
     static final int PIPE_CAPACITY = 16 * 4096;
 
     private final LruCache<String, File> mCache = new LruCache<String, File>(100) {
@@ -203,7 +205,9 @@ class FileSystemService extends IFileSystemService.Stub {
         int pid = Binder.getCallingPid();
         try {
             client.linkToDeath(() -> openFiles.pidDied(pid), 0);
-        } catch (RemoteException ignored) {}
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to register client death listener", e);
+        }
     }
 
     @SuppressWarnings("OctalInteger")
@@ -230,7 +234,9 @@ class FileSystemService extends IFileSystemService.Stub {
                 try (OpenFile of = f) {
                     of.write = FileUtils.createFileDescriptor(fd.detachFd());
                     while (of.pread(PIPE_CAPACITY, -1) > 0);
-                } catch (ErrnoException | IOException ignored) {}
+                } catch (ErrnoException | IOException e) {
+                    Log.e(TAG, "Error in read stream", e);
+                }
             });
             return new IOResult();
         } catch (ErrnoException e) {
@@ -250,7 +256,9 @@ class FileSystemService extends IFileSystemService.Stub {
                 try (OpenFile of = f) {
                     of.read = FileUtils.createFileDescriptor(fd.detachFd());
                     while (of.pwrite(PIPE_CAPACITY, -1, false) > 0);
-                } catch (ErrnoException | IOException ignored) {}
+                } catch (ErrnoException | IOException e) {
+                    Log.e(TAG, "Error in write stream", e);
+                }
             });
             return new IOResult();
         } catch (ErrnoException e) {

@@ -89,7 +89,10 @@ public class RootServiceServer extends IRootServiceManager.Stub implements Runna
                 try {
                     // noinspection BusyWait
                     Thread.sleep(200);
-                } catch (InterruptedException ignored) {}
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
             Utils.log(TAG, "Debugger attached!");
         }

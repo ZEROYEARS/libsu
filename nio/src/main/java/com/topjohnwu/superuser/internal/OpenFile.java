@@ -26,6 +26,7 @@ import android.system.Int64Ref;
 import android.system.Os;
 import android.system.OsConstants;
 import android.system.StructStat;
+import android.util.Log;
 import android.util.MutableLong;
 
 import java.io.Closeable;
@@ -36,6 +37,7 @@ import java.nio.channels.ClosedChannelException;
 
 class OpenFile implements Closeable {
 
+    private static final String TAG = "LIBSU";
     // This is only for testing purpose
     private static final boolean FORCE_NO_SPLICE = false;
 
@@ -69,19 +71,25 @@ class OpenFile implements Closeable {
         if (fd != null) {
             try {
                 Os.close(fd);
-            } catch (ErrnoException ignored) {}
+            } catch (ErrnoException e) {
+                Log.d(TAG, "Error closing fd", e);
+            }
             fd = null;
         }
         if (read != null) {
             try {
                 Os.close(read);
-            } catch (ErrnoException ignored) {}
+            } catch (ErrnoException e) {
+                Log.d(TAG, "Error closing read fd", e);
+            }
             read = null;
         }
         if (write != null) {
             try {
                 Os.close(write);
-            } catch (ErrnoException ignored) {}
+            } catch (ErrnoException e) {
+                Log.d(TAG, "Error closing write fd", e);
+            }
             write = null;
         }
     }

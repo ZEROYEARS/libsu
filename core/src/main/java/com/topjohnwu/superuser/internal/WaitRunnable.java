@@ -30,7 +30,9 @@ public final class WaitRunnable implements Runnable {
         while (r != null) {
             try {
                 wait();
-            } catch (InterruptedException ignored) {}
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

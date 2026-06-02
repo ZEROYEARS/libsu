@@ -74,7 +74,9 @@ class ShellImpl extends Shell {
             while (!set) {
                 try {
                     condition.await();
-                } catch (InterruptedException ignored) {}
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
         }
 
@@ -186,9 +188,9 @@ class ShellImpl extends Shell {
 
     private void release() {
         status = UNKNOWN;
-        try { STDIN.close0(); } catch (IOException ignored) {}
-        try { STDERR.close0(); } catch (IOException ignored) {}
-        try { STDOUT.close0(); } catch (IOException ignored) {}
+        try { STDIN.close0(); } catch (IOException e) { Utils.ex(e); }
+        try { STDERR.close0(); } catch (IOException e) { Utils.ex(e); }
+        try { STDOUT.close0(); } catch (IOException e) { Utils.ex(e); }
         process.destroy();
     }
 
@@ -263,7 +265,9 @@ class ShellImpl extends Shell {
         while ((task = processNextTask(false)) != null) {
             try {
                 exec0(task);
-            } catch (IOException ignored) {}
+            } catch (IOException e) {
+                Utils.ex(e);
+            }
         }
     }
 
