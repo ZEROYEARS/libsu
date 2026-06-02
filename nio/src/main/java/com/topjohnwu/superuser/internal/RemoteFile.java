@@ -29,6 +29,32 @@ import java.io.OutputStream;
 
 class RemoteFile extends FileImpl<RemoteFile> {
 
+    @FunctionalInterface
+    private interface RemoteBooleanSupplier {
+        boolean get() throws RemoteException;
+    }
+
+    @FunctionalInterface
+    private interface RemoteLongSupplier {
+        long get() throws RemoteException;
+    }
+
+    private boolean remoteBooleanCall(RemoteBooleanSupplier supplier) {
+        try {
+            return supplier.get();
+        } catch (RemoteException e) {
+            return false;
+        }
+    }
+
+    private long remoteLongCall(RemoteLongSupplier supplier, long defaultValue) {
+        try {
+            return supplier.get();
+        } catch (RemoteException e) {
+            return defaultValue;
+        }
+    }
+
     private final IFileSystemService fs;
 
     RemoteFile(IFileSystemService f, String path) {
@@ -97,17 +123,22 @@ class RemoteFile extends FileImpl<RemoteFile> {
 
     @Override
     public boolean isDirectory() {
-        try {
-            return fs.isDirectory(getPath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.isDirectory(getPath()));
     }
 
     @Override
     public boolean isFile() {
+        return remoteBooleanCall(() -> fs.isFile(getPath()));
+    }
+
+    @FunctionalInterface
+    private interface ModePredicate {
+        boolean test(int mode);
+    }
+
+    private boolean checkMode(ModePredicate predicate) {
         try {
-            return fs.isFile(getPath());
+            return predicate.test(fs.getMode(getPath()));
         } catch (RemoteException e) {
             return false;
         }
@@ -115,74 +146,42 @@ class RemoteFile extends FileImpl<RemoteFile> {
 
     @Override
     public boolean isBlock() {
-        try {
-            return OsConstants.S_ISBLK(fs.getMode(getPath()));
-        } catch (RemoteException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISBLK);
     }
 
     @Override
     public boolean isCharacter() {
-        try {
-            return OsConstants.S_ISCHR(fs.getMode(getPath()));
-        } catch (RemoteException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISCHR);
     }
 
     @Override
     public boolean isSymlink() {
-        try {
-            return OsConstants.S_ISLNK(fs.getMode(getPath()));
-        } catch (RemoteException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISLNK);
     }
 
     @Override
     public boolean isNamedPipe() {
-        try {
-            return OsConstants.S_ISFIFO(fs.getMode(getPath()));
-        } catch (RemoteException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISFIFO);
     }
 
     @Override
     public boolean isSocket() {
-        try {
-            return OsConstants.S_ISSOCK(fs.getMode(getPath()));
-        } catch (RemoteException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISSOCK);
     }
 
     @Override
     public boolean isHidden() {
-        try {
-            return fs.isHidden(getPath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.isHidden(getPath()));
     }
 
     @Override
     public long lastModified() {
-        try {
-            return fs.lastModified(getPath());
-        } catch (RemoteException e) {
-            return Long.MIN_VALUE;
-        }
+        return remoteLongCall(() -> fs.lastModified(getPath()), Long.MIN_VALUE);
     }
 
     @Override
     public long length() {
-        try {
-            return fs.length(getPath());
-        } catch (RemoteException e) {
-            return 0L;
-        }
+        return remoteLongCall(() -> fs.length(getPath()), 0L);
     }
 
     @Override
@@ -214,11 +213,7 @@ class RemoteFile extends FileImpl<RemoteFile> {
 
     @Override
     public boolean delete() {
-        try {
-            return fs.delete(getPath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.delete(getPath()));
     }
 
     @Override
@@ -237,101 +232,57 @@ class RemoteFile extends FileImpl<RemoteFile> {
 
     @Override
     public boolean mkdir() {
-        try {
-            return fs.mkdir(getPath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.mkdir(getPath()));
     }
 
     @Override
     public boolean mkdirs() {
-        try {
-            return fs.mkdirs(getPath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.mkdirs(getPath()));
     }
 
     @Override
     public boolean renameTo(@NonNull File dest) {
-        try {
-            return fs.renameTo(getPath(), dest.getAbsolutePath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.renameTo(getPath(), dest.getAbsolutePath()));
     }
 
     @Override
     public boolean setLastModified(long time) {
-        try {
-            return fs.setLastModified(getPath(), time);
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.setLastModified(getPath(), time));
     }
 
     @Override
     public boolean setReadOnly() {
-        try {
-            return fs.setReadOnly(getPath());
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.setReadOnly(getPath()));
     }
 
     @Override
     public boolean setWritable(boolean writable, boolean ownerOnly) {
-        try {
-            return fs.setWritable(getPath(), writable, ownerOnly);
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.setWritable(getPath(), writable, ownerOnly));
     }
 
     @Override
     public boolean setReadable(boolean readable, boolean ownerOnly) {
-        try {
-            return fs.setReadable(getPath(), readable, ownerOnly);
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.setReadable(getPath(), readable, ownerOnly));
     }
 
     @Override
     public boolean setExecutable(boolean executable, boolean ownerOnly) {
-        try {
-            return fs.setExecutable(getPath(), executable, ownerOnly);
-        } catch (RemoteException e) {
-            return false;
-        }
+        return remoteBooleanCall(() -> fs.setExecutable(getPath(), executable, ownerOnly));
     }
 
     @Override
     public long getTotalSpace() {
-        try {
-            return fs.getTotalSpace(getPath());
-        } catch (RemoteException e) {
-            return 0L;
-        }
+        return remoteLongCall(() -> fs.getTotalSpace(getPath()), 0L);
     }
 
     @Override
     public long getFreeSpace() {
-        try {
-            return fs.getFreeSpace(getPath());
-        } catch (RemoteException e) {
-            return 0L;
-        }
+        return remoteLongCall(() -> fs.getFreeSpace(getPath()), 0L);
     }
 
     @Override
     public long getUsableSpace() {
-        try {
-            return fs.getUsableSpace(getPath());
-        } catch (RemoteException e) {
-            return 0L;
-        }
+        return remoteLongCall(() -> fs.getUsableSpace(getPath()), 0L);
     }
 
     @NonNull

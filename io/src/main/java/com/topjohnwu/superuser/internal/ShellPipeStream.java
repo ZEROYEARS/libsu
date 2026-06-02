@@ -22,12 +22,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import com.topjohnwu.superuser.Shell;
 import com.topjohnwu.superuser.io.SuFile;
 
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
@@ -37,30 +39,23 @@ class ShellPipeStream {
     private static final String TAG = "FIFOIO";
     private static final byte[] END_CMD = "echo\n".getBytes(UTF_8);
 
-    static InputStream openReadStream(SuFile file) throws FileNotFoundException {
-        if (file.isDirectory() || !file.canRead())
-            throw new FileNotFoundException("No such file or directory: " + file.getPath());
-
-        File f = null;
+    private static <T extends Closeable> T openFifoStream(
+            SuFile file, File fifo, String shellCmd, Callable<T> streamFactory
+    ) throws FileNotFoundException {
         try {
-            File fifo = FileUtils.createTempFIFO();
-            f = fifo;
             file.getShell().execTask((in, out, err) -> {
-                String cmd = "cat " + file.getEscapedPath() + " > " + fifo + " 2>/dev/null &";
-                Utils.log(TAG, cmd);
-                in.write(cmd.getBytes(UTF_8));
+                Utils.log(TAG, shellCmd);
+                in.write(shellCmd.getBytes(UTF_8));
                 in.write('\n');
                 in.flush();
                 in.write(END_CMD);
                 in.flush();
-                // Wait till the operation is done
                 out.read(JUNK);
             });
 
-            // Open the fifo only after the shell request
-            FutureTask<InputStream> stream = new FutureTask<>(() -> new FileInputStream(fifo));
-            Shell.EXECUTOR.execute(stream);
-            return stream.get(FIFO_TIMEOUT, TimeUnit.MILLISECONDS);
+            FutureTask<T> future = new FutureTask<>(streamFactory);
+            Shell.EXECUTOR.execute(future);
+            return future.get(FIFO_TIMEOUT, TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             if (e instanceof FileNotFoundException)
                 throw (FileNotFoundException) e;
@@ -70,8 +65,23 @@ class ShellPipeStream {
             Throwable err = new FileNotFoundException("Cannot open fifo").initCause(e);
             throw (FileNotFoundException) err;
         } finally {
-            if (f != null)
-                f.delete();
+            fifo.delete();
+        }
+    }
+
+    static InputStream openReadStream(SuFile file) throws FileNotFoundException {
+        if (file.isDirectory() || !file.canRead())
+            throw new FileNotFoundException("No such file or directory: " + file.getPath());
+
+        try {
+            File fifo = FileUtils.createTempFIFO();
+            String cmd = "cat " + file.getEscapedPath() + " > " + fifo + " 2>/dev/null &";
+            return openFifoStream(file, fifo, cmd, () -> new FileInputStream(fifo));
+        } catch (Exception e) {
+            if (e instanceof FileNotFoundException)
+                throw (FileNotFoundException) e;
+            Throwable err = new FileNotFoundException("Cannot open fifo").initCause(e);
+            throw (FileNotFoundException) err;
         }
     }
 
@@ -88,37 +98,15 @@ class ShellPipeStream {
         }
 
         String op = append ? " >> " : " > ";
-        File f = null;
         try {
             File fifo = FileUtils.createTempFIFO();
-            f = fifo;
-            file.getShell().execTask((in, out, err) -> {
-                String cmd = "cat " + fifo + op + file.getEscapedPath() + " 2>/dev/null &";
-                Utils.log(TAG, cmd);
-                in.write(cmd.getBytes(UTF_8));
-                in.write('\n');
-                in.flush();
-                in.write(END_CMD);
-                in.flush();
-                // Wait till the operation is done
-                out.read(JUNK);
-            });
-
-            // Open the fifo only after the shell request
-            FutureTask<OutputStream> stream = new FutureTask<>(() -> new FileOutputStream(fifo));
-            Shell.EXECUTOR.execute(stream);
-            return stream.get(FIFO_TIMEOUT, TimeUnit.MILLISECONDS);
+            String cmd = "cat " + fifo + op + file.getEscapedPath() + " 2>/dev/null &";
+            return openFifoStream(file, fifo, cmd, () -> new FileOutputStream(fifo));
         } catch (Exception e) {
             if (e instanceof FileNotFoundException)
                 throw (FileNotFoundException) e;
-            Throwable cause = e.getCause();
-            if (cause instanceof FileNotFoundException)
-                throw (FileNotFoundException) cause;
             Throwable err = new FileNotFoundException("Cannot open fifo").initCause(e);
             throw (FileNotFoundException) err;
-        } finally {
-            if (f != null)
-                f.delete();
         }
     }
 }

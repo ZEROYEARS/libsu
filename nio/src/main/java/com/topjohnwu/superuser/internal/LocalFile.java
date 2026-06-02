@@ -55,54 +55,43 @@ class LocalFile extends FileImpl<LocalFile> {
         return new LocalFile[n];
     }
 
-    @Override
-    public boolean isBlock() {
+    @FunctionalInterface
+    private interface ModePredicate {
+        boolean test(int mode);
+    }
+
+    private boolean checkMode(ModePredicate predicate) {
         try {
             StructStat st = Os.lstat(getPath());
-            return OsConstants.S_ISBLK(st.st_mode);
+            return predicate.test(st.st_mode);
         } catch (ErrnoException e) {
             return false;
         }
+    }
+
+    @Override
+    public boolean isBlock() {
+        return checkMode(OsConstants::S_ISBLK);
     }
 
     @Override
     public boolean isCharacter() {
-        try {
-            StructStat st = Os.lstat(getPath());
-            return OsConstants.S_ISCHR(st.st_mode);
-        } catch (ErrnoException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISCHR);
     }
 
     @Override
     public boolean isSymlink() {
-        try {
-            StructStat st = Os.lstat(getPath());
-            return OsConstants.S_ISLNK(st.st_mode);
-        } catch (ErrnoException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISLNK);
     }
 
     @Override
     public boolean isNamedPipe() {
-        try {
-            StructStat st = Os.lstat(getPath());
-            return OsConstants.S_ISFIFO(st.st_mode);
-        } catch (ErrnoException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISFIFO);
     }
 
     @Override
     public boolean isSocket() {
-        try {
-            StructStat st = Os.lstat(getPath());
-            return OsConstants.S_ISSOCK(st.st_mode);
-        } catch (ErrnoException e) {
-            return false;
-        }
+        return checkMode(OsConstants::S_ISSOCK);
     }
 
     @NonNull
