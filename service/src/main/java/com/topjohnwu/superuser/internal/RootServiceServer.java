@@ -142,18 +142,25 @@ public class RootServiceServer extends IRootServiceManager.Stub implements Runna
         }
     }
 
-    @SuppressLint("MissingPermission")
+    @SuppressLint({"MissingPermission", "DiscouragedPrivateApi"})
     public void broadcast(int uid) {
         // Use the UID argument iff caller is root
         uid = getCallingUid() == 0 ? uid : getCallingUid();
         Utils.log(TAG, "broadcast to uid=" + uid);
         Intent intent = RootServiceManager.getBroadcastIntent(this, isDaemon);
+        UserHandle h;
         if (Build.VERSION.SDK_INT >= 24) {
-            UserHandle h = UserHandle.getUserHandleForUid(uid);
-            Utils.context.sendBroadcastAsUser(intent, h);
+            h = UserHandle.getUserHandleForUid(uid);
         } else {
-            Utils.context.sendBroadcast(intent);
+            // Scope the broadcast to the correct user on pre-24 devices
+            int userId = uid / 100000;
+            try {
+                h = UserHandle.class.getDeclaredConstructor(int.class).newInstance(userId);
+            } catch (ReflectiveOperationException e) {
+                h = android.os.Process.myUserHandle();
+            }
         }
+        Utils.context.sendBroadcastAsUser(intent, h);
     }
 
     @Override
@@ -214,6 +221,10 @@ public class RootServiceServer extends IRootServiceManager.Stub implements Runna
         if (s == null) {
             Context context = Utils.context;
             Class<?> clz = context.getClassLoader().loadClass(name.getClassName());
+            if (!RootService.class.isAssignableFrom(clz)) {
+                throw new IllegalArgumentException(
+                        name.getClassName() + " does not extend RootService");
+            }
             Constructor<?> ctor = clz.getDeclaredConstructor();
             ctor.setAccessible(true);
             HiddenAPIs.attachBaseContext(ctor.newInstance(), context);

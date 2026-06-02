@@ -211,7 +211,7 @@ class FileSystemService extends IFileSystemService.Stub {
     public IOResult openChannel(String path, int mode, String fifo) {
         OpenFile f = new OpenFile();
         try {
-            f.fd = Os.open(path, mode | O_NONBLOCK, 0666);
+            f.fd = Os.open(path, mode | O_NONBLOCK, 0644);
             f.read = Os.open(fifo, O_RDONLY | O_NONBLOCK, 0);
             f.write = Os.open(fifo, O_WRONLY | O_NONBLOCK, 0);
             return new IOResult(openFiles.put(f));
@@ -245,7 +245,7 @@ class FileSystemService extends IFileSystemService.Stub {
         OpenFile f = new OpenFile();
         try {
             int mode = O_CREAT | O_WRONLY | (append ? O_APPEND : O_TRUNC);
-            f.fd = Os.open(path, mode, 0666);
+            f.fd = Os.open(path, mode, 0644);
             streamPool.execute(() -> {
                 try (OpenFile of = f) {
                     of.read = FileUtils.createFileDescriptor(fd.detachFd());
